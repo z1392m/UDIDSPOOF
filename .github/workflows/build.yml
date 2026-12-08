@@ -1,0 +1,31 @@
+name: build-udid-spoof
+on:
+  workflow_dispatch:
+  push:
+    paths: ['udid_spoof/**', '.github/workflows/build.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r26d
+          add-to-path: false
+      - name: Build ${{ matrix.abi }}
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          cmake -S udid_spoof -B build-${{ matrix.abi }} \
+            -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-${{ matrix.abi }} -j
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libudidspoof-${{ matrix.abi }}
+          path: build-${{ matrix.abi }}/libudidspoof.so
